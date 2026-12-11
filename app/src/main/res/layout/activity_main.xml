@@ -30,7 +30,7 @@
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:text="Server Stopp" />
+                android:text="Alles Stoppen" />
         </LinearLayout>
 
         <Button
@@ -40,13 +40,22 @@
             android:layout_marginTop="8dp"
             android:text="Wi-Fi Direct Gruppe erstellen" />
 
+        <!-- Getrennte Textfelder für Status -->
         <TextView
-            android:id="@+id/statusText"
+            android:id="@+id/serverStatusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingTop="12dp"
             android:textSize="15sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/wifiStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="4dp"
+            android:textSize="15sp"
+            android:textColor="#FFA500" />
 
         <TextView
             android:id="@+id/hitsText"
