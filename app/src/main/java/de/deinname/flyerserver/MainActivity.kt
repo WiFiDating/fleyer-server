@@ -54,7 +54,7 @@ class MainActivity : AppCompatActivity() {
 
         wifiDirectManager = WifiDirectManager(
             context = this,
-            onStatusChanged = { status -> runOnUiThread { wifiStatusText.text = status } }, // Eigene Zeile!
+            onStatusChanged = { status -> runOnUiThread { wifiStatusText.text = status } },
             onIpFound = { ip ->
                 wifiDirectIp = ip
                 runOnUiThread { updateIpListAndQr() }
@@ -70,7 +70,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.stopButton).setOnClickListener {
-            // Beendet Server UND Wi-Fi Direct!
             stopService(Intent(this, FlyerServerService::class.java))
             wifiDirectManager?.stop()
             FlyerServerService.resetHits()
@@ -185,7 +184,24 @@ class MainActivity : AppCompatActivity() {
         Bitmap.createBitmap(pixels, size, size, Bitmap.Config.RGB_565)
     } catch (_: Exception) { null }
 
-    override fun onResume() { super.onResume(); handler.post(poller) }
+    override fun onResume() { 
+        super.onResume() 
+        
+        // Realitätscheck: Wenn die App in den Vordergrund kommt, 
+        // prüfen wir, ob der Server wirklich noch läuft.
+        Thread {
+            val actuallyRunning = FlyerServerService.isServerActuallyRunning()
+            runOnUiThread {
+                if (!actuallyRunning) {
+                    FlyerServerService.markAsStopped()
+                    serverStatusText.text = "⏹ Server nicht aktiv"
+                }
+            }
+        }.start()
+        
+        handler.post(poller) 
+    }
+    
     override fun onPause()  { super.onPause(); handler.removeCallbacks(poller) }
     override fun onDestroy() { wifiDirectManager?.stop(); super.onDestroy() }
 }
