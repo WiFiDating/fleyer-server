@@ -1,14 +1,15 @@
 name: Build APK
+
 on:
-  push:
-    branches: [ main, master ]
+  # Nur noch manuell starten (kein automatischer Push-Trigger mehr)
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Repository auschecken
+        uses: actions/checkout@v4
 
       - name: JDK 17 einrichten
         uses: actions/setup-java@v4
