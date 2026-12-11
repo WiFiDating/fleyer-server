@@ -48,9 +48,8 @@ class MainActivity : AppCompatActivity() {
         qrImage    = findViewById(R.id.qrImage)
 
         findViewById<TextView>(R.id.instructionText).text =
-            "1. Starte den Server\n2. Hotspot einschalten ODER Wi-Fi Direct Gruppe erstellen\n3. Adresse/QR am anderen Handy öffnen"
+            "1. Starte den Server\n2. Wi-Fi Direct Gruppe erstellen\n3. Andere verbinden sich mit WLAN 'Flyer-Server' (PW: flyer1234)\n4. Adresse/QR am anderen Handy öffnen"
 
-        // Wi-Fi Direct initialisieren
         wifiDirectManager = WifiDirectManager(
             context = this,
             onStatusChanged = { status -> runOnUiThread { statusText.text = status } },
@@ -88,7 +87,6 @@ class MainActivity : AppCompatActivity() {
         if (err != null) {
             statusText.text = "❌ Server-Fehler: $err"
         } else if (FlyerServerService.isRunning) {
-            // Überschreibe den Status nicht, wenn Wi-Fi Direct gerade was Wichtiges sagt
             if (!statusText.text.contains("Wi-Fi")) {
                 statusText.text = "✅ Server läuft"
             }
@@ -143,17 +141,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateIpListAndQr() {
         val ips = mutableListOf<String>()
-        
-        // Wenn Wi-Fi Direct aktiv ist, priorisiere diese IP
         wifiDirectIp?.let { ips.add(it) }
         
-        // Füge restliche (Hotspot) IPs hinzu, falls Wi-Fi Direct nicht genutzt wird
         if (ips.isEmpty()) {
             ips.addAll(getAllIpv4Addresses())
         }
 
         if (ips.isEmpty()) {
-            ipListText.text = "Keine IPv4-Adresse gefunden. Hotspot aktiv?"
+            ipListText.text = "Keine IPv4-Adresse gefunden. Hotspot/Wi-Fi Direct aktiv?"
             qrImage.setImageBitmap(null)
             return
         }
