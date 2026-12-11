@@ -15,6 +15,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import fi.iki.elonen.NanoHTTPD
 import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Socket
 
 class FlyerServerService : Service() {
 
@@ -34,7 +36,6 @@ class FlyerServerService : Service() {
         override fun serve(session: IHTTPSession): Response {
             val uri = session.uri.removePrefix("/").ifEmpty { "index.html" }
             
-            // Zähler nur bei der Hauptseite erhöhen (ignoriert Favicon etc.)
             if (uri == "index.html") {
                 hits++
             }
@@ -42,7 +43,7 @@ class FlyerServerService : Service() {
             return try {
                 val inputStream = assets.open(uri)
                 val mime = when {
-                    uri.endsWith(".html") -> "text/html; charset=utf-8" // UTF-8 explizit angeben
+                    uri.endsWith(".html") -> "text/html; charset=utf-8"
                     uri.endsWith(".css")  -> "text/css"
                     uri.endsWith(".js")   -> "application/javascript"
                     uri.endsWith(".png")  -> "image/png"
@@ -51,7 +52,6 @@ class FlyerServerService : Service() {
                     else -> "application/octet-stream"
                 }
 
-                // WICHTIG: Wenn es HTML ist, String-Manipulation für Variablen. Sonst rohe Bytes!
                 if (uri == "index.html") {
                     var content = inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
                     content = content.replace("{{SSID}}", AppConfig.WIFI_SSID)
@@ -78,6 +78,23 @@ class FlyerServerService : Service() {
         @Volatile var lastError: String? = null
 
         fun resetHits() { hits = 0 }
+        
+        // NEU: Prüft, ob der Server wirklich noch antwortet
+        fun isServerActuallyRunning(): Boolean {
+            return try {
+                val socket = Socket()
+                socket.connect(InetSocketAddress("127.0.0.1", AppConfig.PORT), 200)
+                socket.close()
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+        
+        fun markAsStopped() {
+            isRunning = false
+            lastError = null
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
