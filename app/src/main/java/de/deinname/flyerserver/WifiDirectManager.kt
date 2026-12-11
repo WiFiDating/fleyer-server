@@ -5,10 +5,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.wifi.WpsInfo // <-- HIER KORRIGIERT
+import android.net.wifi.WpsInfo
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pInfo
 import android.net.wifi.p2p.WifiP2pManager
+import android.os.Build
 import android.os.Looper
 
 class WifiDirectManager(
@@ -60,7 +61,7 @@ class WifiDirectManager(
             addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION)
             addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
         }
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.registerReceiver(receiver, intentFilter, Context.RECEIVER_NOT_EXPORTED)
         } else {
             context.registerReceiver(receiver, intentFilter)
@@ -72,11 +73,27 @@ class WifiDirectManager(
     fun createGroup() {
         onStatusChanged("⏳ Erstelle Wi-Fi Direct Gruppe...")
         
-        val config = WifiP2pConfig().apply {
-            this.networkName = this@WifiDirectManager.networkName
-            this.passphrase = this@WifiDirectManager.networkPass
-            this.wps.setup = WpsInfo.PBC
+        // NEU: API 29+ nutzt den Builder, ältere Versionen den Reflection-Trick
+        val config = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            WifiP2pConfig.Builder()
+                .setNetworkName(networkName)
+                .setPassphrase(networkPass)
+                .build()
+        } else {
+            WifiP2pConfig().apply {
+                try {
+                    // Kotlin sieht networkName als val, daher setzen wir es zur Laufzeit per Reflection
+                    val nameField = WifiP2pConfig::class.java.getField("networkName")
+                    nameField.set(this, networkName)
+                    val passField = WifiP2pConfig::class.java.getField("passphrase")
+                    passField.set(this, networkPass)
+                } catch (_: Exception) {
+                    // Fallback auf Systemstandard, falls Reflection fehlschlägt
+                }
+            }
         }
+        
+        config.wps.setup = WpsInfo.PBC
 
         channel?.let {
             manager.createGroup(it, config, object : WifiP2pManager.ActionListener {
