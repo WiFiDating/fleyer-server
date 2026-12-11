@@ -50,6 +50,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.instructionText).text =
             "1. Starte den Server\n2. Wi-Fi Direct Gruppe erstellen\n3. Andere verbinden sich mit WLAN 'Flyer-Server' (PW: flyer1234)\n4. Adresse/QR am anderen Handy öffnen"
 
+        // Wi-Fi Direct initialisieren (nur noch IP-Übergabe, keine WLAN-Daten mehr)
         wifiDirectManager = WifiDirectManager(
             context = this,
             onStatusChanged = { status -> runOnUiThread { statusText.text = status } },
