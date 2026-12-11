@@ -32,26 +32,35 @@ class FlyerServerService : Service() {
 
     inner class FlyerHttpServer(port: Int) : NanoHTTPD(port) {
         override fun serve(session: IHTTPSession): Response {
-            hits++
             val uri = session.uri.removePrefix("/").ifEmpty { "index.html" }
-            return try {
-                var content = assets.open(uri).use { it.readBytes().toString(Charsets.UTF_8) }
-                
-                // Magie: Platzhalter in der HTML-Datei ersetzen
-                if (uri == "index.html") {
-                    content = content.replace("{{SSID}}", "Flyer-Server")
-                    content = content.replace("{{PASSWORT}}", "flyer1234")
-                }
+            
+            // Zähler nur bei der Hauptseite erhöhen (ignoriert Favicon etc.)
+            if (uri == "index.html") {
+                hits++
+            }
 
+            return try {
+                val inputStream = assets.open(uri)
                 val mime = when {
-                    uri.endsWith(".html") -> "text/html"
+                    uri.endsWith(".html") -> "text/html; charset=utf-8" // UTF-8 explizit angeben
                     uri.endsWith(".css")  -> "text/css"
                     uri.endsWith(".js")   -> "application/javascript"
                     uri.endsWith(".png")  -> "image/png"
+                    uri.endsWith(".jpg") || uri.endsWith(".jpeg") -> "image/jpeg"
                     uri.endsWith(".svg")  -> "image/svg+xml"
                     else -> "application/octet-stream"
                 }
-                newFixedLengthResponse(Response.Status.OK, mime, content)
+
+                // WICHTIG: Wenn es HTML ist, String-Manipulation für Variablen. Sonst rohe Bytes!
+                if (uri == "index.html") {
+                    var content = inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+                    content = content.replace("{{SSID}}", AppConfig.WIFI_SSID)
+                    content = content.replace("{{PASSWORT}}", AppConfig.WIFI_PASS)
+                    newFixedLengthResponse(Response.Status.OK, mime, content)
+                } else {
+                    val bytes = inputStream.use { it.readBytes() }
+                    newFixedLengthResponse(Response.Status.OK, mime, bytes.inputStream(), bytes.size.toLong())
+                }
             } catch (e: IOException) {
                 newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "404 – Nicht gefunden")
             }
@@ -59,7 +68,6 @@ class FlyerServerService : Service() {
     }
 
     companion object {
-        const val PORT = 8080
         private const val CHANNEL_ID = "flyer_server_channel"
         private const val NOTIFICATION_ID = 42
 
@@ -94,16 +102,14 @@ class FlyerServerService : Service() {
 
         if (server == null) {
             try {
-                server = FlyerHttpServer(PORT).also {
+                server = FlyerHttpServer(AppConfig.PORT).also {
                     it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
                 }
                 isRunning = true
                 lastError = null
                 handler.post(notificationUpdater)
-                Log.i("FlyerServer", "Server gestartet auf Port $PORT")
             } catch (e: IOException) {
-                lastError = "Port ${PORT} belegt oder nicht verfügbar (${e.message})"
-                Log.e("FlyerServer", "Start fehlgeschlagen", e)
+                lastError = "Port ${AppConfig.PORT} belegt (${e.message})"
                 isRunning = false
                 stopSelf()
                 return START_NOT_STICKY
@@ -125,7 +131,7 @@ class FlyerServerService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Flyer-Server läuft")
-            .setContentText("Port $PORT · Aufrufe: $hits")
+            .setContentText("Port ${AppConfig.PORT} · Aufrufe: $hits")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentIntent(openIntent)
             .addAction(android.R.drawable.ic_media_pause, "Stoppen", stopIntent)
