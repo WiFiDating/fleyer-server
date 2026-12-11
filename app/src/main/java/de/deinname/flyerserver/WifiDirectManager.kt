@@ -21,19 +21,15 @@ class WifiDirectManager(
     private var channel: WifiP2pManager.Channel? = null
     private var isReceiverRegistered = false
 
-    // FESTE ZUGANGSDATEN
-    val networkName = "Flyer-Server"
-    val networkPass = "flyer1234"
-
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
             when (intent.action) {
                 WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION -> {
                     val state = intent.getIntExtra(WifiP2pManager.EXTRA_WIFI_STATE, -1)
                     if (state == WifiP2pManager.WIFI_P2P_STATE_ENABLED) {
-                        onStatusChanged("Wi-Fi Direct ist bereit")
+                        onStatusChanged("Wi-Fi Direct bereit")
                     } else {
-                        onStatusChanged("❌ Wi-Fi Direct ist deaktiviert")
+                        onStatusChanged("❌ Wi-Fi Direct deaktiviert")
                     }
                 }
                 WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION -> {
@@ -43,15 +39,13 @@ class WifiDirectManager(
                             if (info?.groupFormed == true) {
                                 val ip = info.groupOwnerAddress?.hostAddress
                                 if (ip != null) {
-                                    onStatusChanged("✅ Wi-Fi Direct verbunden")
+                                    onStatusChanged("✅ Gruppe verbunden")
                                     onIpFound(ip)
                                 }
-                            } else {
-                                onStatusChanged("⏳ Warte auf Verbindung...")
                             }
                         }
                     } catch (e: Exception) {
-                        onStatusChanged("❌ Fehler bei Verbindung: ${e.message}")
+                        onStatusChanged("❌ Fehler: ${e.message}")
                     }
                 }
             }
@@ -78,21 +72,21 @@ class WifiDirectManager(
 
     @SuppressLint("MissingPermission")
     fun createGroup() {
-        onStatusChanged("⏳ Erstelle Wi-Fi Direct Gruppe...")
+        onStatusChanged("⏳ Erstelle Gruppe...")
         
         try {
             val config = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 WifiP2pConfig.Builder()
-                    .setNetworkName(networkName)
-                    .setPassphrase(networkPass)
+                    .setNetworkName(AppConfig.WIFI_SSID)
+                    .setPassphrase(AppConfig.WIFI_PASS)
                     .build()
             } else {
                 WifiP2pConfig().apply {
                     try {
                         val nameField = WifiP2pConfig::class.java.getField("networkName")
-                        nameField.set(this, networkName)
+                        nameField.set(this, AppConfig.WIFI_SSID)
                         val passField = WifiP2pConfig::class.java.getField("passphrase")
-                        passField.set(this, networkPass)
+                        passField.set(this, AppConfig.WIFI_PASS)
                     } catch (_: Exception) { }
                 }
             }
@@ -100,13 +94,10 @@ class WifiDirectManager(
             config.wps.setup = WpsInfo.PBC
 
             channel?.let {
-                manager.createGroup(it, config, object : WifiP2pManager.ActionListener {
-                    override fun onSuccess() {
-                        onStatusChanged("✅ Gruppe erstellt: $networkName")
-                    }
-                    override fun onFailure(reason: Int) {
-                        onStatusChanged("❌ Gruppe fehlgeschlagen (Code: $reason). WLAN an?")
-                    }
+                // Erst alte Gruppe löschen, falls vorhanden (verhindert Fehlercode 2)
+                manager.removeGroup(it, object : WifiP2pManager.ActionListener {
+                    override fun onSuccess() { erstelleGruppe(config, it) }
+                    override fun onFailure(reason: Int) { erstelleGruppe(config, it) }
                 })
             } ?: run {
                 onStatusChanged("❌ Kanal nicht initialisiert")
@@ -114,6 +105,17 @@ class WifiDirectManager(
         } catch (e: Exception) {
             onStatusChanged("❌ Crash verhindert: ${e.message}")
         }
+    }
+
+    private fun erstelleGruppe(config: WifiP2pConfig, channel: WifiP2pManager.Channel) {
+        manager.createGroup(channel, config, object : WifiP2pManager.ActionListener {
+            override fun onSuccess() {
+                onStatusChanged("✅ Gruppe erstellt: ${AppConfig.WIFI_SSID}")
+            }
+            override fun onFailure(reason: Int) {
+                onStatusChanged("❌ Fehler beim Erstellen (Code: $reason)")
+            }
+        })
     }
 
     fun stop() {
