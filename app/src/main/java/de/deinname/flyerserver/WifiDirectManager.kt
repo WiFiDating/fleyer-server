@@ -5,8 +5,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pInfo
 import android.net.wifi.p2p.WifiP2pManager
+import android.net.wifi.p2p.WpsInfo
 import android.os.Looper
 
 class WifiDirectManager(
@@ -18,6 +20,10 @@ class WifiDirectManager(
     private var channel: WifiP2pManager.Channel? = null
     private var isReceiverRegistered = false
 
+    // FESTE ZUGANGSDATEN
+    val networkName = "Flyer-Server"
+    val networkPass = "flyer1234" // Mindestens 8 Zeichen!
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
             when (intent.action) {
@@ -26,11 +32,12 @@ class WifiDirectManager(
                     if (state == WifiP2pManager.WIFI_P2P_STATE_ENABLED) {
                         onStatusChanged("Wi-Fi Direct ist bereit")
                     } else {
-                        onStatusChanged("❌ Wi-Fi Direct ist deaktiviert (WLAN einschalten)")
+                        onStatusChanged("❌ Wi-Fi Direct ist deaktiviert")
                     }
                 }
                 WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION -> {
                     if (channel == null) return
+                    
                     manager.requestConnectionInfo(channel) { info: WifiP2pInfo? ->
                         if (info?.groupFormed == true) {
                             val ip = info.groupOwnerAddress?.hostAddress
@@ -64,10 +71,17 @@ class WifiDirectManager(
     @SuppressLint("MissingPermission")
     fun createGroup() {
         onStatusChanged("⏳ Erstelle Wi-Fi Direct Gruppe...")
+        
+        val config = WifiP2pConfig().apply {
+            this.networkName = this@WifiDirectManager.networkName
+            this.passphrase = this@WifiDirectManager.networkPass
+            this.wps.setup = WpsInfo.PBC
+        }
+
         channel?.let {
-            manager.createGroup(it, object : WifiP2pManager.ActionListener {
+            manager.createGroup(it, config, object : WifiP2pManager.ActionListener {
                 override fun onSuccess() {
-                    onStatusChanged("✅ Gruppe erstellt. Scanne den QR-Code!")
+                    onStatusChanged("✅ Gruppe erstellt: $networkName")
                 }
                 override fun onFailure(reason: Int) {
                     onStatusChanged("❌ Gruppe fehlgeschlagen (Code: $reason)")
