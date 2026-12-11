@@ -52,8 +52,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.instructionText).text =
             "1. Starte den Server\n2. Wi-Fi Direct Gruppe erstellen\n3. Verbinde das andere Handy mit WLAN '${AppConfig.WIFI_SSID}' (PW: ${AppConfig.WIFI_PASS})\n4. Öffne den QR-Code am anderen Handy"
 
+        // WICHTIG: applicationContext statt this (Activity), damit der Manager 
+        // auch überlebt, wenn die Activity weggewischt wird.
         wifiDirectManager = WifiDirectManager(
-            context = this,
+            context = applicationContext,
             onStatusChanged = { status -> runOnUiThread { wifiStatusText.text = status } },
             onIpFound = { ip ->
                 wifiDirectIp = ip
@@ -70,6 +72,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.stopButton).setOnClickListener {
+            // Hier beenden wir beides explizit, weil der Nutzer es will
             stopService(Intent(this, FlyerServerService::class.java))
             wifiDirectManager?.stop()
             FlyerServerService.resetHits()
@@ -187,8 +190,6 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() { 
         super.onResume() 
         
-        // Realitätscheck: Wenn die App in den Vordergrund kommt, 
-        // prüfen wir, ob der Server wirklich noch läuft.
         Thread {
             val actuallyRunning = FlyerServerService.isServerActuallyRunning()
             runOnUiThread {
@@ -203,5 +204,11 @@ class MainActivity : AppCompatActivity() {
     }
     
     override fun onPause()  { super.onPause(); handler.removeCallbacks(poller) }
-    override fun onDestroy() { wifiDirectManager?.stop(); super.onDestroy() }
+    
+    // WICHTIG: Hier steht jetzt KEIN wifiDirectManager?.stop() mehr drin!
+    // Das Beenden der Gruppe passiert nur noch, wenn der Nutzer auf "Alles stoppen" drückt
+    // oder wenn der Service (und damit der Prozess) komplett vom System beendet wird.
+    override fun onDestroy() { 
+        super.onDestroy() 
+    }
 }
