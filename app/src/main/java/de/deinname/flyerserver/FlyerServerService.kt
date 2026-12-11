@@ -35,7 +35,14 @@ class FlyerServerService : Service() {
             hits++
             val uri = session.uri.removePrefix("/").ifEmpty { "index.html" }
             return try {
-                val bytes = assets.open(uri).use { it.readBytes() }
+                var content = assets.open(uri).use { it.readBytes().toString(Charsets.UTF_8) }
+                
+                // Magie: Platzhalter in der HTML-Datei ersetzen
+                if (uri == "index.html") {
+                    content = content.replace("{{SSID}}", "Flyer-Server")
+                    content = content.replace("{{PASSWORT}}", "flyer1234")
+                }
+
                 val mime = when {
                     uri.endsWith(".html") -> "text/html"
                     uri.endsWith(".css")  -> "text/css"
@@ -44,7 +51,7 @@ class FlyerServerService : Service() {
                     uri.endsWith(".svg")  -> "image/svg+xml"
                     else -> "application/octet-stream"
                 }
-                newFixedLengthResponse(Response.Status.OK, mime, bytes.inputStream(), bytes.size.toLong())
+                newFixedLengthResponse(Response.Status.OK, mime, content)
             } catch (e: IOException) {
                 newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "404 – Nicht gefunden")
             }
