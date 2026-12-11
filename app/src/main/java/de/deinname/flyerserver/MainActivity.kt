@@ -22,7 +22,8 @@ import java.net.NetworkInterface
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var statusText: TextView
+    private lateinit var serverStatusText: TextView
+    private lateinit var wifiStatusText: TextView
     private lateinit var ipListText: TextView
     private lateinit var hitsText: TextView
     private lateinit var qrImage: ImageView
@@ -33,7 +34,7 @@ class MainActivity : AppCompatActivity() {
 
     private val poller = object : Runnable {
         override fun run() {
-            refreshStatus()
+            refreshServerStatus()
             handler.postDelayed(this, 1500)
         }
     }
@@ -42,17 +43,18 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        statusText = findViewById(R.id.statusText)
+        serverStatusText = findViewById(R.id.serverStatusText)
+        wifiStatusText = findViewById(R.id.wifiStatusText)
         ipListText = findViewById(R.id.ipListText)
         hitsText   = findViewById(R.id.hitsText)
         qrImage    = findViewById(R.id.qrImage)
 
         findViewById<TextView>(R.id.instructionText).text =
-            "1. Starte den Server\n2. Wi-Fi Direct Gruppe erstellen\n3. Andere verbinden sich mit WLAN 'Flyer-Server' (PW: flyer1234)\n4. Adresse/QR am anderen Handy öffnen"
+            "1. Starte den Server\n2. Wi-Fi Direct Gruppe erstellen\n3. Verbinde das andere Handy mit WLAN '${AppConfig.WIFI_SSID}' (PW: ${AppConfig.WIFI_PASS})\n4. Öffne den QR-Code am anderen Handy"
 
         wifiDirectManager = WifiDirectManager(
             context = this,
-            onStatusChanged = { status -> runOnUiThread { statusText.text = status } },
+            onStatusChanged = { status -> runOnUiThread { wifiStatusText.text = status } }, // Eigene Zeile!
             onIpFound = { ip ->
                 wifiDirectIp = ip
                 runOnUiThread { updateIpListAndQr() }
@@ -64,17 +66,21 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.startForegroundService(
                 this, Intent(this, FlyerServerService::class.java)
             )
-            statusText.text = "⏳ starte Server…"
             handler.postDelayed({ updateIpListAndQr() }, 500)
         }
 
         findViewById<Button>(R.id.stopButton).setOnClickListener {
+            // Beendet Server UND Wi-Fi Direct!
             stopService(Intent(this, FlyerServerService::class.java))
+            wifiDirectManager?.stop()
             FlyerServerService.resetHits()
-            statusText.text = "⏹ Server gestoppt"
+            
+            serverStatusText.text = "⏹ Server gestoppt"
+            wifiStatusText.text = "⏹ Gruppe beendet"
             qrImage.setImageBitmap(null)
-            ipListText.text = "Server nicht aktiv"
+            ipListText.text = "Nicht aktiv"
             hitsText.text = ""
+            wifiDirectIp = null
         }
 
         findViewById<Button>(R.id.wifiDirectButton).setOnClickListener {
@@ -82,15 +88,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun refreshStatus() {
+    private fun refreshServerStatus() {
         val err = FlyerServerService.lastError
         if (err != null) {
-            statusText.text = "❌ Server-Fehler: $err"
+            serverStatusText.text = "❌ Server-Fehler: $err"
         } else if (FlyerServerService.isRunning) {
-            if (!statusText.text.contains("Wi-Fi")) {
-                statusText.text = "✅ Server läuft"
-            }
+            serverStatusText.text = "✅ Server läuft"
             hitsText.text = "Aufrufe: ${FlyerServerService.hits}"
+        } else {
+            serverStatusText.text = "⏹ Server nicht aktiv"
         }
     }
 
@@ -120,7 +126,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // NEU: Reagiert auf die Berechtigungs-Dialoge
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 2) {
@@ -128,7 +133,7 @@ class MainActivity : AppCompatActivity() {
                 wifiDirectManager?.start()
                 wifiDirectManager?.createGroup()
             } else {
-                statusText.text = "❌ Berechtigung verweigert"
+                wifiStatusText.text = "❌ Berechtigung verweigert"
             }
         }
     }
@@ -161,12 +166,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (ips.isEmpty()) {
-            ipListText.text = "Keine IPv4-Adresse gefunden. Hotspot/Wi-Fi Direct aktiv?"
+            ipListText.text = "Keine IPv4-Adresse gefunden."
             qrImage.setImageBitmap(null)
             return
         }
 
-        val urls = ips.map { "http://$it:${FlyerServerService.PORT}" }
+        val urls = ips.map { "http://$it:${AppConfig.PORT}" }
         ipListText.text = urls.joinToString("\n")
         qrImage.setImageBitmap(generateQrCode(urls.first()))
     }
