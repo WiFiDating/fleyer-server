@@ -1,7 +1,7 @@
 # Flyer-Server
 
 Kleine Android-App, die eine Info-Seite (Flyer) ohne Internet
-an Handys in der Nähe ausliefert. Teil von WiFiDating.
+an Handys in der Nähe ausliefert. Teil von WiFilo.
 
 ## So funktioniert es
 
